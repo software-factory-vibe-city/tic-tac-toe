@@ -1,4 +1,4 @@
-import { useState, type ReactElement } from "react";
+import { useState, useEffect, useCallback, type ReactElement } from "react";
 
 const CELL_IDS = [
   "cell-0",
@@ -15,6 +15,8 @@ const CELL_IDS = [
 type Player = "X" | "O";
 type CellValue = Player | null;
 type GameStatus = "ongoing" | "won" | "draw";
+type GameMode = "local" | "ai";
+type AIDifficulty = "easy" | "normal";
 
 // Winning line type
 type WinningLine = number[] | null;
@@ -52,6 +54,74 @@ function checkDraw(board: CellValue[]): boolean {
   return board.every((cell) => cell !== null);
 }
 
+// Get available moves (empty cells)
+function getAvailableMoves(board: CellValue[]): number[] {
+  return board
+    .map((cell, index) => (cell === null ? index : -1))
+    .filter((index) => index !== -1);
+}
+
+// Easy AI: Random move
+function getEasyAIMove(board: CellValue[]): number {
+  const availableMoves = getAvailableMoves(board);
+  const randomIndex = Math.floor(Math.random() * availableMoves.length);
+  return availableMoves[randomIndex];
+}
+
+// Normal AI: Strategic move (blocks and tries to win)
+function getNormalAIMove(board: CellValue[], aiPlayer: Player): number {
+  const humanPlayer: Player = aiPlayer === "X" ? "O" : "X";
+  const availableMoves = getAvailableMoves(board);
+
+  // Check if AI can win
+  for (const move of availableMoves) {
+    const testBoard = [...board];
+    testBoard[move] = aiPlayer;
+    if (checkWinner(testBoard).winner === aiPlayer) {
+      return move;
+    }
+  }
+
+  // Block human from winning
+  for (const move of availableMoves) {
+    const testBoard = [...board];
+    testBoard[move] = humanPlayer;
+    if (checkWinner(testBoard).winner === humanPlayer) {
+      return move;
+    }
+  }
+
+  // Take center if available
+  if (board[4] === null) {
+    return 4;
+  }
+
+  // Take a corner if available
+  const corners = [0, 2, 6, 8];
+  const availableCorners = corners.filter((c) => board[c] === null);
+  if (availableCorners.length > 0) {
+    const randomCorner =
+      availableCorners[Math.floor(Math.random() * availableCorners.length)];
+    return randomCorner;
+  }
+
+  // Take any available move
+  const randomIndex = Math.floor(Math.random() * availableMoves.length);
+  return availableMoves[randomIndex];
+}
+
+// Get AI move based on difficulty
+function getAIMove(
+  board: CellValue[],
+  difficulty: AIDifficulty,
+  aiPlayer: Player,
+): number {
+  if (difficulty === "easy") {
+    return getEasyAIMove(board);
+  }
+  return getNormalAIMove(board, aiPlayer);
+}
+
 function App(): ReactElement {
   // Game state
   const [board, setBoard] = useState<CellValue[]>(Array(9).fill(null));
@@ -67,6 +137,33 @@ function App(): ReactElement {
 
   // Track who starts each game (for alternating starting player in Play Again)
   const [startingPlayer, setStartingPlayer] = useState<Player>("X");
+
+  // Game mode state
+  const [gameMode, setGameMode] = useState<GameMode>("local");
+  const [aiDifficulty, setAIDifficulty] = useState<AIDifficulty>("easy");
+  const [playerChoice, setPlayerChoice] = useState<Player>("X");
+
+  // Determine AI player based on player choice
+  const aiPlayer: Player = playerChoice === "X" ? "O" : "X";
+
+  // Reset game when mode changes
+  const resetGame = useCallback(() => {
+    // Clear board
+    setBoard(Array(9).fill(null));
+    // Clear win/draw indicators
+    setWinner(null);
+    setWinningLine(null);
+    setGameStatus("ongoing");
+    // Always start with X
+    setStartingPlayer("X");
+    setCurrentPlayer("X");
+  }, []);
+
+  // Handle game mode change
+  function handleModeChange(mode: GameMode): void {
+    setGameMode(mode);
+    resetGame();
+  }
 
   // Handle Play Again - starts new game with opposite starting player, preserves score
   function handlePlayAgain(): void {
@@ -106,6 +203,11 @@ function App(): ReactElement {
       return;
     }
 
+    // In AI mode, only allow player to make moves
+    if (gameMode === "ai" && currentPlayer !== playerChoice) {
+      return;
+    }
+
     // Create new board with the current player's mark
     const newBoard = [...board];
     newBoard[index] = currentPlayer;
@@ -132,6 +234,56 @@ function App(): ReactElement {
     }
   }
 
+  // AI makes move after player's turn
+  useEffect(() => {
+    // Only run AI logic in AI mode, when game is ongoing
+    if (gameMode !== "ai" || gameStatus !== "ongoing") {
+      return;
+    }
+
+    // Only make AI move when it's AI's turn
+    if (currentPlayer !== aiPlayer) {
+      return;
+    }
+
+    // Small delay to simulate thinking
+    const timeoutId = setTimeout(() => {
+      const aiMove = getAIMove(board, aiDifficulty, aiPlayer);
+      const newBoard = [...board];
+      newBoard[aiMove] = aiPlayer;
+      setBoard(newBoard);
+
+      // Check for winner after AI move
+      const { winner: newWinner, line } = checkWinner(newBoard);
+      if (newWinner) {
+        setWinner(newWinner);
+        setWinningLine(line);
+        setGameStatus("won");
+        if (newWinner === "X") {
+          setXScore((prev) => prev + 1);
+        } else {
+          setOScore((prev) => prev + 1);
+        }
+      } else if (checkDraw(newBoard)) {
+        setGameStatus("draw");
+        setDrawScore((prev) => prev + 1);
+      } else {
+        // Switch back to player
+        setCurrentPlayer(playerChoice);
+      }
+    }, 500);
+
+    return () => clearTimeout(timeoutId);
+  }, [
+    gameMode,
+    gameStatus,
+    currentPlayer,
+    board,
+    aiDifficulty,
+    aiPlayer,
+    playerChoice,
+  ]);
+
   // Check if a cell is part of the winning line
   function isWinningCell(index: number): boolean {
     return winningLine?.includes(index) ?? false;
@@ -151,6 +303,92 @@ function App(): ReactElement {
   return (
     <div style={styles.container}>
       <h1 style={styles.heading}>Tic Tac Toe</h1>
+
+      {/* Game Mode Selection */}
+      <div style={styles.modeSelector} data-testid="mode-selector">
+        <label style={styles.modeLabel}>
+          <input
+            type="radio"
+            name="gameMode"
+            value="local"
+            checked={gameMode === "local"}
+            onChange={() => handleModeChange("local")}
+          />
+          Local
+        </label>
+        <label style={styles.modeLabel}>
+          <input
+            type="radio"
+            name="gameMode"
+            value="ai"
+            checked={gameMode === "ai"}
+            onChange={() => handleModeChange("ai")}
+          />
+          Vs AI
+        </label>
+      </div>
+
+      {/* AI Mode Options */}
+      {gameMode === "ai" && (
+        <div style={styles.aiOptions} data-testid="ai-options">
+          {/* Difficulty Selection */}
+          <div style={styles.optionGroup}>
+            <span style={styles.optionLabel}>Difficulty:</span>
+            <label style={styles.optionLabel}>
+              <input
+                type="radio"
+                name="aiDifficulty"
+                value="easy"
+                checked={aiDifficulty === "easy"}
+                onChange={() => setAIDifficulty("easy")}
+              />
+              Easy
+            </label>
+            <label style={styles.optionLabel}>
+              <input
+                type="radio"
+                name="aiDifficulty"
+                value="normal"
+                checked={aiDifficulty === "normal"}
+                onChange={() => setAIDifficulty("normal")}
+              />
+              Normal
+            </label>
+          </div>
+
+          {/* Player Choice */}
+          <div style={styles.optionGroup}>
+            <span style={styles.optionLabel}>Play as:</span>
+            <label style={styles.optionLabel}>
+              <input
+                type="radio"
+                name="playerChoice"
+                value="X"
+                checked={playerChoice === "X"}
+                onChange={() => {
+                  setPlayerChoice("X");
+                  resetGame();
+                }}
+              />
+              X
+            </label>
+            <label style={styles.optionLabel}>
+              <input
+                type="radio"
+                name="playerChoice"
+                value="O"
+                checked={playerChoice === "O"}
+                onChange={() => {
+                  setPlayerChoice("O");
+                  resetGame();
+                }}
+              />
+              O
+            </label>
+          </div>
+        </div>
+      )}
+
       <div style={styles.board} data-testid="board">
         {CELL_IDS.map((id, index) => (
           <button
@@ -200,6 +438,39 @@ const styles: Record<string, React.CSSProperties> = {
     fontSize: "2.5rem",
     marginBottom: "20px",
     color: "#333",
+  },
+  modeSelector: {
+    display: "flex",
+    gap: "20px",
+    marginBottom: "20px",
+  },
+  modeLabel: {
+    fontSize: "1.1rem",
+    cursor: "pointer",
+    display: "flex",
+    alignItems: "center",
+    gap: "5px",
+  },
+  aiOptions: {
+    display: "flex",
+    flexDirection: "column",
+    gap: "10px",
+    marginBottom: "20px",
+    padding: "15px",
+    backgroundColor: "#f5f5f5",
+    borderRadius: "5px",
+  },
+  optionGroup: {
+    display: "flex",
+    gap: "15px",
+    alignItems: "center",
+  },
+  optionLabel: {
+    fontSize: "1rem",
+    cursor: "pointer",
+    display: "flex",
+    alignItems: "center",
+    gap: "5px",
   },
   board: {
     display: "grid",
