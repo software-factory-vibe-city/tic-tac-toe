@@ -63,6 +63,7 @@ function App(): ReactElement {
   // Score state
   const [xScore, setXScore] = useState<number>(0);
   const [oScore, setOScore] = useState<number>(0);
+  const [drawScore, setDrawScore] = useState<number>(0);
 
   // Track who starts each game (for alternating starting player in Play Again)
   const [startingPlayer, setStartingPlayer] = useState<Player>("X");
@@ -92,6 +93,7 @@ function App(): ReactElement {
     // Reset scores
     setXScore(0);
     setOScore(0);
+    setDrawScore(0);
     // Always start with X
     setStartingPlayer("X");
     setCurrentPlayer("X");
@@ -123,6 +125,7 @@ function App(): ReactElement {
       }
     } else if (checkDraw(newBoard)) {
       setGameStatus("draw");
+      setDrawScore((prev) => prev + 1);
     } else {
       // Switch to other player
       setCurrentPlayer(currentPlayer === "X" ? "O" : "X");
@@ -169,7 +172,7 @@ function App(): ReactElement {
         {getStatusMessage()}
       </div>
       <div style={styles.score} data-testid="score">
-        Score: X {xScore} - {oScore} O
+        X: {xScore} | O: {oScore} | Draws: {drawScore}
       </div>
       <div style={styles.controls} data-testid="controls">
         <button type="button" style={styles.button} onClick={handlePlayAgain}>
