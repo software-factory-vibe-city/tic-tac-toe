@@ -60,6 +60,43 @@ function App(): ReactElement {
   const [winningLine, setWinningLine] = useState<WinningLine>(null);
   const [gameStatus, setGameStatus] = useState<GameStatus>("ongoing");
 
+  // Score state
+  const [xScore, setXScore] = useState<number>(0);
+  const [oScore, setOScore] = useState<number>(0);
+
+  // Track who starts each game (for alternating starting player in Play Again)
+  const [startingPlayer, setStartingPlayer] = useState<Player>("X");
+
+  // Handle Play Again - starts new game with opposite starting player, preserves score
+  function handlePlayAgain(): void {
+    // Clear board
+    setBoard(Array(9).fill(null));
+    // Clear win/draw indicators
+    setWinner(null);
+    setWinningLine(null);
+    setGameStatus("ongoing");
+    // Alternate starting player
+    const nextStartingPlayer = startingPlayer === "X" ? "O" : "X";
+    setStartingPlayer(nextStartingPlayer);
+    setCurrentPlayer(nextStartingPlayer);
+  }
+
+  // Handle Reset - clears score, starts new game with X as first player
+  function handleReset(): void {
+    // Clear board
+    setBoard(Array(9).fill(null));
+    // Clear win/draw indicators
+    setWinner(null);
+    setWinningLine(null);
+    setGameStatus("ongoing");
+    // Reset scores
+    setXScore(0);
+    setOScore(0);
+    // Always start with X
+    setStartingPlayer("X");
+    setCurrentPlayer("X");
+  }
+
   // Handle cell click
   function handleCellClick(index: number): void {
     // Don't allow move if cell is already filled or game is over
@@ -78,6 +115,12 @@ function App(): ReactElement {
       setWinner(newWinner);
       setWinningLine(line);
       setGameStatus("won");
+      // Update score
+      if (newWinner === "X") {
+        setXScore((prev) => prev + 1);
+      } else {
+        setOScore((prev) => prev + 1);
+      }
     } else if (checkDraw(newBoard)) {
       setGameStatus("draw");
     } else {
@@ -125,11 +168,14 @@ function App(): ReactElement {
       <div style={styles.status} data-testid="status">
         {getStatusMessage()}
       </div>
+      <div style={styles.score} data-testid="score">
+        Score: X {xScore} - {oScore} O
+      </div>
       <div style={styles.controls} data-testid="controls">
-        <button type="button" style={styles.button}>
+        <button type="button" style={styles.button} onClick={handlePlayAgain}>
           Play Again
         </button>
-        <button type="button" style={styles.button}>
+        <button type="button" style={styles.button} onClick={handleReset}>
           Reset
         </button>
       </div>
@@ -177,6 +223,11 @@ const styles: Record<string, React.CSSProperties> = {
   },
   status: {
     fontSize: "1.5rem",
+    marginBottom: "20px",
+    color: "#333",
+  },
+  score: {
+    fontSize: "1.2rem",
     marginBottom: "20px",
     color: "#333",
   },
