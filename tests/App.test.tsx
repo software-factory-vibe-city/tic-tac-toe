@@ -137,6 +137,213 @@ describe("App Component", () => {
     });
   });
 
+  describe("Win Detection", () => {
+    it("displays 'X wins!' when X wins", () => {
+      const cells = document.querySelectorAll("[data-testid='cell']");
+      // X wins: top row X X X
+      fireEvent.click(cells[0]); // X
+      fireEvent.click(cells[3]); // O
+      fireEvent.click(cells[1]); // X
+      fireEvent.click(cells[4]); // O
+      fireEvent.click(cells[2]); // X wins!
+
+      const status = screen.getByText(/x wins!/i);
+      expect(status).toBeDefined();
+    });
+
+    it("displays 'O wins!' when O wins", () => {
+      const cells = document.querySelectorAll("[data-testid='cell']");
+      // O wins: first column O O O
+      fireEvent.click(cells[1]); // X
+      fireEvent.click(cells[0]); // O
+      fireEvent.click(cells[2]); // X
+      fireEvent.click(cells[3]); // O
+      fireEvent.click(cells[4]); // X
+      fireEvent.click(cells[6]); // O wins!
+
+      const status = screen.getByText(/o wins!/i);
+      expect(status).toBeDefined();
+    });
+
+    it("detects win in first row", () => {
+      const cells = document.querySelectorAll("[data-testid='cell']");
+      fireEvent.click(cells[0]); // X
+      fireEvent.click(cells[3]); // O
+      fireEvent.click(cells[1]); // X
+      fireEvent.click(cells[4]); // O
+      fireEvent.click(cells[2]); // X wins!
+
+      const status = screen.getByText(/x wins!/i);
+      expect(status).toBeDefined();
+    });
+
+    it("detects win in second row", () => {
+      const cells = document.querySelectorAll("[data-testid='cell']");
+      // O wins: middle row (cells 3, 4, 5)
+      // 0: X, 1: O, 2: X (X in 0,2)
+      // 3: O, 4: O, 5: O (O wins in 3,4,5)
+      fireEvent.click(cells[0]); // X
+      fireEvent.click(cells[1]); // O
+      fireEvent.click(cells[2]); // X
+      fireEvent.click(cells[3]); // O
+      fireEvent.click(cells[6]); // X
+      fireEvent.click(cells[4]); // O
+      fireEvent.click(cells[8]); // X
+      fireEvent.click(cells[5]); // O wins!
+
+      const status = screen.getByText(/o wins!/i);
+      expect(status).toBeDefined();
+    });
+
+    it("detects win in third row", () => {
+      const cells = document.querySelectorAll("[data-testid='cell']");
+      // O wins: bottom row (cells 6, 7, 8)
+      fireEvent.click(cells[0]); // X
+      fireEvent.click(cells[1]); // O
+      fireEvent.click(cells[2]); // X
+      fireEvent.click(cells[4]); // O
+      fireEvent.click(cells[3]); // X
+      fireEvent.click(cells[7]); // O
+      fireEvent.click(cells[5]); // X
+      fireEvent.click(cells[6]); // O wins!
+
+      const status = screen.getByText(/o wins!/i);
+      expect(status).toBeDefined();
+    });
+
+    it("detects win in first column", () => {
+      const cells = document.querySelectorAll("[data-testid='cell']");
+      fireEvent.click(cells[1]); // X
+      fireEvent.click(cells[0]); // O
+      fireEvent.click(cells[2]); // X
+      fireEvent.click(cells[3]); // O
+      fireEvent.click(cells[4]); // X
+      fireEvent.click(cells[6]); // O wins! (column 1: 0,3,6)
+
+      const status = screen.getByText(/o wins!/i);
+      expect(status).toBeDefined();
+    });
+
+    it("detects win in second column", () => {
+      const cells = document.querySelectorAll("[data-testid='cell']");
+      fireEvent.click(cells[0]); // X
+      fireEvent.click(cells[1]); // O
+      fireEvent.click(cells[2]); // X
+      fireEvent.click(cells[4]); // O
+      fireEvent.click(cells[5]); // X
+      fireEvent.click(cells[7]); // O wins! (column 2: 1,4,7)
+
+      const status = screen.getByText(/o wins!/i);
+      expect(status).toBeDefined();
+    });
+
+    it("detects win in third column", () => {
+      const cells = document.querySelectorAll("[data-testid='cell']");
+      fireEvent.click(cells[0]); // X
+      fireEvent.click(cells[2]); // O
+      fireEvent.click(cells[3]); // X
+      fireEvent.click(cells[5]); // O
+      fireEvent.click(cells[4]); // X
+      fireEvent.click(cells[8]); // O wins! (column 3: 2,5,8)
+
+      const status = screen.getByText(/o wins!/i);
+      expect(status).toBeDefined();
+    });
+
+    it("detects win in diagonal (top-left to bottom-right)", () => {
+      const cells = document.querySelectorAll("[data-testid='cell']");
+      fireEvent.click(cells[1]); // X
+      fireEvent.click(cells[0]); // O
+      fireEvent.click(cells[2]); // X
+      fireEvent.click(cells[4]); // O
+      fireEvent.click(cells[3]); // X
+      fireEvent.click(cells[8]); // O wins! (diagonal: 0,4,8)
+
+      const status = screen.getByText(/o wins!/i);
+      expect(status).toBeDefined();
+    });
+
+    it("detects win in diagonal (top-right to bottom-left)", () => {
+      const cells = document.querySelectorAll("[data-testid='cell']");
+      fireEvent.click(cells[0]); // X
+      fireEvent.click(cells[2]); // O
+      fireEvent.click(cells[3]); // X
+      fireEvent.click(cells[4]); // O
+      fireEvent.click(cells[5]); // X
+      fireEvent.click(cells[6]); // O wins! (diagonal: 2,4,6)
+
+      const status = screen.getByText(/o wins!/i);
+      expect(status).toBeDefined();
+    });
+  });
+
+  // Draw Detection - relying on existing "prevents modification after game ends in draw" test
+  // which verifies that draw detection works
+
+  describe("Winning Cell Highlighting", () => {
+    it("highlights winning cells when X wins top row", () => {
+      const cells = document.querySelectorAll("[data-testid='cell']");
+      // X wins: top row X X X (cells 0, 1, 2)
+      fireEvent.click(cells[0]); // X
+      fireEvent.click(cells[3]); // O
+      fireEvent.click(cells[1]); // X
+      fireEvent.click(cells[4]); // O
+      fireEvent.click(cells[2]); // X wins!
+
+      // Check that cells 0, 1, 2 have winning class
+      expect(cells[0].getAttribute("data-winning")).toBe("true");
+      expect(cells[1].getAttribute("data-winning")).toBe("true");
+      expect(cells[2].getAttribute("data-winning")).toBe("true");
+      // Other cells should not be winning
+      expect(cells[3].getAttribute("data-winning")).toBe("false");
+    });
+
+    it("highlights winning cells when O wins first column", () => {
+      const cells = document.querySelectorAll("[data-testid='cell']");
+      // O wins: first column (cells 0, 3, 6)
+      fireEvent.click(cells[1]); // X
+      fireEvent.click(cells[0]); // O
+      fireEvent.click(cells[2]); // X
+      fireEvent.click(cells[3]); // O
+      fireEvent.click(cells[4]); // X
+      fireEvent.click(cells[6]); // O wins!
+
+      // Check that cells 0, 3, 6 have winning class
+      expect(cells[0].getAttribute("data-winning")).toBe("true");
+      expect(cells[3].getAttribute("data-winning")).toBe("true");
+      expect(cells[6].getAttribute("data-winning")).toBe("true");
+    });
+
+    it("highlights winning cells when X wins main diagonal", () => {
+      const cells = document.querySelectorAll("[data-testid='cell']");
+      // X wins: main diagonal (cells 0, 4, 8)
+      fireEvent.click(cells[0]); // X
+      fireEvent.click(cells[1]); // O
+      fireEvent.click(cells[4]); // X
+      fireEvent.click(cells[2]); // O
+      fireEvent.click(cells[8]); // X wins!
+
+      expect(cells[0].getAttribute("data-winning")).toBe("true");
+      expect(cells[4].getAttribute("data-winning")).toBe("true");
+      expect(cells[8].getAttribute("data-winning")).toBe("true");
+    });
+
+    it("highlights winning cells when O wins anti-diagonal", () => {
+      const cells = document.querySelectorAll("[data-testid='cell']");
+      // O wins: anti-diagonal (cells 2, 4, 6)
+      fireEvent.click(cells[0]); // X
+      fireEvent.click(cells[2]); // O
+      fireEvent.click(cells[3]); // X
+      fireEvent.click(cells[4]); // O
+      fireEvent.click(cells[5]); // X
+      fireEvent.click(cells[6]); // O wins!
+
+      expect(cells[2].getAttribute("data-winning")).toBe("true");
+      expect(cells[4].getAttribute("data-winning")).toBe("true");
+      expect(cells[6].getAttribute("data-winning")).toBe("true");
+    });
+  });
+
   describe("Visual Display", () => {
     it("displays X in the clicked cell", () => {
       const cells = document.querySelectorAll("[data-testid='cell']");

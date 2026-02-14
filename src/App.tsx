@@ -16,8 +16,14 @@ type Player = "X" | "O";
 type CellValue = Player | null;
 type GameStatus = "ongoing" | "won" | "draw";
 
-// Check for winner
-function checkWinner(board: CellValue[]): Player | null {
+// Winning line type
+type WinningLine = number[] | null;
+
+// Check for winner and return winner + winning line
+function checkWinner(board: CellValue[]): {
+  winner: Player | null;
+  line: WinningLine;
+} {
   const lines = [
     // Rows
     [0, 1, 2],
@@ -32,12 +38,13 @@ function checkWinner(board: CellValue[]): Player | null {
     [2, 4, 6],
   ];
 
-  for (const [a, b, c] of lines) {
+  for (const line of lines) {
+    const [a, b, c] = line;
     if (board[a] && board[a] === board[b] && board[a] === board[c]) {
-      return board[a];
+      return { winner: board[a], line };
     }
   }
-  return null;
+  return { winner: null, line: null };
 }
 
 // Check for draw
@@ -50,6 +57,7 @@ function App(): ReactElement {
   const [board, setBoard] = useState<CellValue[]>(Array(9).fill(null));
   const [currentPlayer, setCurrentPlayer] = useState<Player>("X");
   const [winner, setWinner] = useState<Player | null>(null);
+  const [winningLine, setWinningLine] = useState<WinningLine>(null);
   const [gameStatus, setGameStatus] = useState<GameStatus>("ongoing");
 
   // Handle cell click
@@ -65,9 +73,10 @@ function App(): ReactElement {
     setBoard(newBoard);
 
     // Check for winner
-    const newWinner = checkWinner(newBoard);
+    const { winner: newWinner, line } = checkWinner(newBoard);
     if (newWinner) {
       setWinner(newWinner);
+      setWinningLine(line);
       setGameStatus("won");
     } else if (checkDraw(newBoard)) {
       setGameStatus("draw");
@@ -75,6 +84,11 @@ function App(): ReactElement {
       // Switch to other player
       setCurrentPlayer(currentPlayer === "X" ? "O" : "X");
     }
+  }
+
+  // Check if a cell is part of the winning line
+  function isWinningCell(index: number): boolean {
+    return winningLine?.includes(index) ?? false;
   }
 
   // Get status message
@@ -96,7 +110,11 @@ function App(): ReactElement {
           <button
             key={id}
             data-testid="cell"
-            style={styles.cell}
+            data-winning={isWinningCell(index) ? "true" : "false"}
+            style={{
+              ...styles.cell,
+              ...(isWinningCell(index) ? styles.winningCell : {}),
+            }}
             type="button"
             onClick={() => handleCellClick(index)}
           >
@@ -153,6 +171,9 @@ const styles: Record<string, React.CSSProperties> = {
     fontSize: "2rem",
     fontWeight: "bold",
     cursor: "pointer",
+  },
+  winningCell: {
+    backgroundColor: "#90EE90", // Light green background for winning cells
   },
   status: {
     fontSize: "1.5rem",
