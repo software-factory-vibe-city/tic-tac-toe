@@ -1,3 +1,5 @@
+import { useState, type ReactElement } from "react";
+
 const CELL_IDS = [
   "cell-0",
   "cell-1",
@@ -10,17 +12,100 @@ const CELL_IDS = [
   "cell-8",
 ];
 
-function App() {
+type Player = "X" | "O";
+type CellValue = Player | null;
+type GameStatus = "ongoing" | "won" | "draw";
+
+// Check for winner
+function checkWinner(board: CellValue[]): Player | null {
+  const lines = [
+    // Rows
+    [0, 1, 2],
+    [3, 4, 5],
+    [6, 7, 8],
+    // Columns
+    [0, 3, 6],
+    [1, 4, 7],
+    [2, 5, 8],
+    // Diagonals
+    [0, 4, 8],
+    [2, 4, 6],
+  ];
+
+  for (const [a, b, c] of lines) {
+    if (board[a] && board[a] === board[b] && board[a] === board[c]) {
+      return board[a];
+    }
+  }
+  return null;
+}
+
+// Check for draw
+function checkDraw(board: CellValue[]): boolean {
+  return board.every((cell) => cell !== null);
+}
+
+function App(): ReactElement {
+  // Game state
+  const [board, setBoard] = useState<CellValue[]>(Array(9).fill(null));
+  const [currentPlayer, setCurrentPlayer] = useState<Player>("X");
+  const [winner, setWinner] = useState<Player | null>(null);
+  const [gameStatus, setGameStatus] = useState<GameStatus>("ongoing");
+
+  // Handle cell click
+  function handleCellClick(index: number): void {
+    // Don't allow move if cell is already filled or game is over
+    if (board[index] !== null || gameStatus !== "ongoing") {
+      return;
+    }
+
+    // Create new board with the current player's mark
+    const newBoard = [...board];
+    newBoard[index] = currentPlayer;
+    setBoard(newBoard);
+
+    // Check for winner
+    const newWinner = checkWinner(newBoard);
+    if (newWinner) {
+      setWinner(newWinner);
+      setGameStatus("won");
+    } else if (checkDraw(newBoard)) {
+      setGameStatus("draw");
+    } else {
+      // Switch to other player
+      setCurrentPlayer(currentPlayer === "X" ? "O" : "X");
+    }
+  }
+
+  // Get status message
+  function getStatusMessage(): string {
+    if (gameStatus === "won") {
+      return `${winner} wins!`;
+    } else if (gameStatus === "draw") {
+      return "Game ended in a draw!";
+    } else {
+      return `${currentPlayer}'s turn`;
+    }
+  }
+
   return (
     <div style={styles.container}>
       <h1 style={styles.heading}>Tic Tac Toe</h1>
       <div style={styles.board} data-testid="board">
-        {CELL_IDS.map((id) => (
-          <div key={id} data-testid="cell" style={styles.cell} />
+        {CELL_IDS.map((id, index) => (
+          <button
+            key={id}
+            data-testid="cell"
+            style={styles.cell}
+            type="button"
+            onClick={() => handleCellClick(index)}
+          >
+            {board[index]}
+          </button>
         ))}
       </div>
       <div style={styles.status} data-testid="status">
-        X&apos;s turn
+        {getStatusMessage()}
       </div>
       <div style={styles.controls} data-testid="controls">
         <button type="button" style={styles.button}>
