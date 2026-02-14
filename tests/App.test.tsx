@@ -370,4 +370,280 @@ describe("App Component", () => {
       expect(cells[2].textContent).toBe("X");
     });
   });
+
+  describe("Score Tracking", () => {
+    it("displays initial score of 0-0", () => {
+      const scoreDisplay = screen.getByText(/score/i);
+      expect(scoreDisplay.textContent).toContain("0");
+      expect(scoreDisplay.textContent).toContain("0");
+    });
+
+    it("increments X score when X wins", () => {
+      const cells = document.querySelectorAll("[data-testid='cell']");
+      // X wins: top row X X X
+      fireEvent.click(cells[0]); // X
+      fireEvent.click(cells[3]); // O
+      fireEvent.click(cells[1]); // X
+      fireEvent.click(cells[4]); // O
+      fireEvent.click(cells[2]); // X wins!
+
+      const scoreDisplay = screen.getByText(/score/i);
+      expect(scoreDisplay.textContent).toContain("1");
+      expect(scoreDisplay.textContent).toContain("0");
+    });
+
+    it("increments O score when O wins", () => {
+      const cells = document.querySelectorAll("[data-testid='cell']");
+      // O wins: first column
+      fireEvent.click(cells[1]); // X
+      fireEvent.click(cells[0]); // O
+      fireEvent.click(cells[2]); // X
+      fireEvent.click(cells[3]); // O
+      fireEvent.click(cells[4]); // X
+      fireEvent.click(cells[6]); // O wins!
+
+      const scoreDisplay = screen.getByText(/score/i);
+      expect(scoreDisplay.textContent).toContain("0");
+      expect(scoreDisplay.textContent).toContain("1");
+    });
+  });
+
+  describe("Play Again Button", () => {
+    it("clears the board when Play Again is clicked", () => {
+      const cells = document.querySelectorAll("[data-testid='cell']");
+      // Make some moves
+      fireEvent.click(cells[0]); // X
+      fireEvent.click(cells[1]); // O
+      fireEvent.click(cells[2]); // X
+
+      const playAgainButton = screen.getByRole("button", {
+        name: /play again/i,
+      });
+      fireEvent.click(playAgainButton);
+
+      // All cells should be empty
+      cells.forEach((cell) => {
+        expect(cell.textContent).toBe("");
+      });
+    });
+
+    it("clears win status after Play Again is clicked", () => {
+      const cells = document.querySelectorAll("[data-testid='cell']");
+      // X wins
+      fireEvent.click(cells[0]); // X
+      fireEvent.click(cells[3]); // O
+      fireEvent.click(cells[1]); // X
+      fireEvent.click(cells[4]); // O
+      fireEvent.click(cells[2]); // X wins!
+
+      // Click Play Again
+      const playAgainButton = screen.getByRole("button", {
+        name: /play again/i,
+      });
+      fireEvent.click(playAgainButton);
+
+      // Status should show current player's turn, not winner (O starts after X wins)
+      const status = screen.getByText(/o'?s turn/i);
+      expect(status).toBeDefined();
+    });
+
+    it("clears draw status after Play Again is clicked", () => {
+      const cells = document.querySelectorAll("[data-testid='cell']");
+      // Create a draw
+      fireEvent.click(cells[0]); // X
+      fireEvent.click(cells[1]); // O
+      fireEvent.click(cells[2]); // X
+      fireEvent.click(cells[3]); // O
+      fireEvent.click(cells[4]); // X
+      fireEvent.click(cells[5]); // O
+      fireEvent.click(cells[6]); // X
+      fireEvent.click(cells[7]); // O
+      fireEvent.click(cells[8]); // X - draw
+
+      // Click Play Again
+      const playAgainButton = screen.getByRole("button", {
+        name: /play again/i,
+      });
+      fireEvent.click(playAgainButton);
+
+      // Status should show current player's turn, not draw (O starts after X draw)
+      const status = screen.getByText(/o'?s turn/i);
+      expect(status).toBeDefined();
+    });
+
+    it("preserves score after Play Again is clicked", () => {
+      const cells = document.querySelectorAll("[data-testid='cell']");
+      // X wins
+      fireEvent.click(cells[0]); // X
+      fireEvent.click(cells[3]); // O
+      fireEvent.click(cells[1]); // X
+      fireEvent.click(cells[4]); // O
+      fireEvent.click(cells[2]); // X wins!
+
+      // Click Play Again
+      const playAgainButton = screen.getByRole("button", {
+        name: /play again/i,
+      });
+      fireEvent.click(playAgainButton);
+
+      // Score should still show X has 1 win
+      const scoreDisplay = screen.getByText(/score/i);
+      expect(scoreDisplay.textContent).toContain("1");
+      expect(scoreDisplay.textContent).toContain("0");
+    });
+
+    it("starts new game with O as first player after X wins (alternates starting player)", () => {
+      const cells = document.querySelectorAll("[data-testid='cell']");
+      // X wins
+      fireEvent.click(cells[0]); // X
+      fireEvent.click(cells[3]); // O
+      fireEvent.click(cells[1]); // X
+      fireEvent.click(cells[4]); // O
+      fireEvent.click(cells[2]); // X wins!
+
+      // Click Play Again
+      const playAgainButton = screen.getByRole("button", {
+        name: /play again/i,
+      });
+      fireEvent.click(playAgainButton);
+
+      // Status should show O's turn (alternated from X who started first)
+      const status = screen.getByText(/o'?s turn/i);
+      expect(status).toBeDefined();
+    });
+
+    it("clears winning cell highlights after Play Again is clicked", () => {
+      const cells = document.querySelectorAll("[data-testid='cell']");
+      // X wins: top row
+      fireEvent.click(cells[0]); // X
+      fireEvent.click(cells[3]); // O
+      fireEvent.click(cells[1]); // X
+      fireEvent.click(cells[4]); // O
+      fireEvent.click(cells[2]); // X wins!
+
+      // Click Play Again
+      const playAgainButton = screen.getByRole("button", {
+        name: /play again/i,
+      });
+      fireEvent.click(playAgainButton);
+
+      // All cells should not be winning cells
+      cells.forEach((cell) => {
+        expect(cell.getAttribute("data-winning")).toBe("false");
+      });
+    });
+  });
+
+  describe("Reset Button", () => {
+    it("clears the board when Reset is clicked", () => {
+      const cells = document.querySelectorAll("[data-testid='cell']");
+      // Make some moves
+      fireEvent.click(cells[0]); // X
+      fireEvent.click(cells[1]); // O
+
+      const resetButton = screen.getByRole("button", { name: /reset/i });
+      fireEvent.click(resetButton);
+
+      // All cells should be empty
+      cells.forEach((cell) => {
+        expect(cell.textContent).toBe("");
+      });
+    });
+
+    it("resets score to 0-0 when Reset is clicked", () => {
+      const cells = document.querySelectorAll("[data-testid='cell']");
+      // X wins
+      fireEvent.click(cells[0]); // X
+      fireEvent.click(cells[3]); // O
+      fireEvent.click(cells[1]); // X
+      fireEvent.click(cells[4]); // O
+      fireEvent.click(cells[2]); // X wins!
+
+      // Click Reset
+      const resetButton = screen.getByRole("button", { name: /reset/i });
+      fireEvent.click(resetButton);
+
+      // Score should be reset to 0-0
+      const scoreDisplay = screen.getByText(/score/i);
+      expect(scoreDisplay.textContent).toMatch(/0\s*-\s*0/);
+    });
+
+    it("ensures X goes first after Reset (X as starting player)", () => {
+      const cells = document.querySelectorAll("[data-testid='cell']");
+      // First game: X starts, then O wins to alternate starting player
+      fireEvent.click(cells[1]); // X
+      fireEvent.click(cells[0]); // O
+      fireEvent.click(cells[2]); // X
+      fireEvent.click(cells[3]); // O
+      fireEvent.click(cells[4]); // X
+      fireEvent.click(cells[6]); // O wins!
+
+      // Click Reset
+      const resetButton = screen.getByRole("button", { name: /reset/i });
+      fireEvent.click(resetButton);
+
+      // Status should show X's turn (reset ensures X goes first)
+      const status = screen.getByText(/x'?s turn/i);
+      expect(status).toBeDefined();
+    });
+
+    it("clears win status after Reset is clicked", () => {
+      const cells = document.querySelectorAll("[data-testid='cell']");
+      // X wins
+      fireEvent.click(cells[0]); // X
+      fireEvent.click(cells[3]); // O
+      fireEvent.click(cells[1]); // X
+      fireEvent.click(cells[4]); // O
+      fireEvent.click(cells[2]); // X wins!
+
+      // Click Reset
+      const resetButton = screen.getByRole("button", { name: /reset/i });
+      fireEvent.click(resetButton);
+
+      // Status should show X's turn
+      const status = screen.getByText(/x'?s turn/i);
+      expect(status).toBeDefined();
+    });
+
+    it("clears draw status after Reset is clicked", () => {
+      const cells = document.querySelectorAll("[data-testid='cell']");
+      // Create a draw
+      fireEvent.click(cells[0]); // X
+      fireEvent.click(cells[1]); // O
+      fireEvent.click(cells[2]); // X
+      fireEvent.click(cells[3]); // O
+      fireEvent.click(cells[4]); // X
+      fireEvent.click(cells[5]); // O
+      fireEvent.click(cells[6]); // X
+      fireEvent.click(cells[7]); // O
+      fireEvent.click(cells[8]); // X - draw
+
+      // Click Reset
+      const resetButton = screen.getByRole("button", { name: /reset/i });
+      fireEvent.click(resetButton);
+
+      // Status should show X's turn
+      const status = screen.getByText(/x'?s turn/i);
+      expect(status).toBeDefined();
+    });
+
+    it("clears winning cell highlights after Reset is clicked", () => {
+      const cells = document.querySelectorAll("[data-testid='cell']");
+      // X wins: top row
+      fireEvent.click(cells[0]); // X
+      fireEvent.click(cells[3]); // O
+      fireEvent.click(cells[1]); // X
+      fireEvent.click(cells[4]); // O
+      fireEvent.click(cells[2]); // X wins!
+
+      // Click Reset
+      const resetButton = screen.getByRole("button", { name: /reset/i });
+      fireEvent.click(resetButton);
+
+      // All cells should not be winning cells
+      cells.forEach((cell) => {
+        expect(cell.getAttribute("data-winning")).toBe("false");
+      });
+    });
+  });
 });
