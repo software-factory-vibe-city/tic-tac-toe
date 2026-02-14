@@ -103,6 +103,8 @@ function getNormalAIMove(board: CellValue[], aiPlayer: Player): number {
   }
 
   // Take a corner if available
+  // Corners are prioritized because they are part of three potential winning lines (row, column, diagonal),
+  // whereas edge cells are only part of two. This strategic advantage makes corners optimal second moves.
   const corners = [0, 2, 6, 8];
   const availableCorners = corners.filter((c) => board[c] === null);
   if (availableCorners.length > 0) {
