@@ -1,4 +1,10 @@
-import { useState, useEffect, useCallback, type ReactElement } from "react";
+import {
+  useState,
+  useEffect,
+  useCallback,
+  useRef,
+  type ReactElement,
+} from "react";
 
 const CELL_IDS = [
   "cell-0",
@@ -122,6 +128,28 @@ function getAIMove(
   return getNormalAIMove(board, aiPlayer);
 }
 
+// Helper to get row and column from index (0-based)
+function getRowFromIndex(index: number): number {
+  return Math.floor(index / 3);
+}
+
+function getColFromIndex(index: number): number {
+  return index % 3;
+}
+
+// Helper to get cell index from row and column
+function getIndexFromRowCol(row: number, col: number): number {
+  return row * 3 + col;
+}
+
+// Get human-readable cell label
+function getCellLabel(index: number, value: CellValue): string {
+  const row = getRowFromIndex(index) + 1;
+  const col = getColFromIndex(index) + 1;
+  const cellValue = value === null ? "empty" : value;
+  return `Row ${row}, Column ${col}, ${cellValue}`;
+}
+
 function App(): ReactElement {
   // Game state
   const [board, setBoard] = useState<CellValue[]>(Array(9).fill(null));
@@ -142,6 +170,9 @@ function App(): ReactElement {
   const [gameMode, setGameMode] = useState<GameMode>("local");
   const [aiDifficulty, setAIDifficulty] = useState<AIDifficulty>("easy");
   const [playerChoice, setPlayerChoice] = useState<Player>("X");
+
+  // Refs for cell elements
+  const cellRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   // Determine AI player based on player choice
   const aiPlayer: Player = playerChoice === "X" ? "O" : "X";
@@ -234,6 +265,55 @@ function App(): ReactElement {
     }
   }
 
+  // Handle keyboard navigation for cells
+  function handleCellKeyDown(
+    index: number,
+    event: React.KeyboardEvent<HTMLButtonElement>,
+  ): void {
+    const currentRow = getRowFromIndex(index);
+    const currentCol = getColFromIndex(index);
+
+    let newIndex: number | null = null;
+
+    switch (event.key) {
+      case "ArrowRight":
+        // Move to next column, wrap to next row
+        if (currentCol < 2) {
+          newIndex = getIndexFromRowCol(currentRow, currentCol + 1);
+        }
+        break;
+      case "ArrowLeft":
+        // Move to previous column, wrap to previous row
+        if (currentCol > 0) {
+          newIndex = getIndexFromRowCol(currentRow, currentCol - 1);
+        }
+        break;
+      case "ArrowDown":
+        // Move to next row
+        if (currentRow < 2) {
+          newIndex = getIndexFromRowCol(currentRow + 1, currentCol);
+        }
+        break;
+      case "ArrowUp":
+        // Move to previous row
+        if (currentRow > 0) {
+          newIndex = getIndexFromRowCol(currentRow - 1, currentCol);
+        }
+        break;
+      case "Enter":
+      case " ":
+        // Place mark on Enter or Space
+        event.preventDefault();
+        handleCellClick(index);
+        break;
+    }
+
+    // Move focus to new cell if valid
+    if (newIndex !== null && cellRefs.current[newIndex]) {
+      cellRefs.current[newIndex]?.focus();
+    }
+  }
+
   // AI makes move after player's turn
   useEffect(() => {
     // Only run AI logic in AI mode, when game is ongoing
@@ -305,7 +385,12 @@ function App(): ReactElement {
       <h1 style={styles.heading}>Tic Tac Toe</h1>
 
       {/* Game Mode Selection */}
-      <div style={styles.modeSelector} data-testid="mode-selector">
+      <div
+        style={styles.modeSelector}
+        data-testid="mode-selector"
+        role="radiogroup"
+        aria-label="Game mode"
+      >
         <label style={styles.modeLabel}>
           <input
             type="radio"
@@ -332,7 +417,11 @@ function App(): ReactElement {
       {gameMode === "ai" && (
         <div style={styles.aiOptions} data-testid="ai-options">
           {/* Difficulty Selection */}
-          <div style={styles.optionGroup}>
+          <div
+            style={styles.optionGroup}
+            role="radiogroup"
+            aria-label="AI difficulty"
+          >
             <span style={styles.optionLabel}>Difficulty:</span>
             <label style={styles.optionLabel}>
               <input
@@ -357,7 +446,11 @@ function App(): ReactElement {
           </div>
 
           {/* Player Choice */}
-          <div style={styles.optionGroup}>
+          <div
+            style={styles.optionGroup}
+            role="radiogroup"
+            aria-label="Player choice"
+          >
             <span style={styles.optionLabel}>Play as:</span>
             <label style={styles.optionLabel}>
               <input
@@ -389,10 +482,17 @@ function App(): ReactElement {
         </div>
       )}
 
-      <div style={styles.board} data-testid="board">
+      <fieldset
+        style={styles.board}
+        data-testid="board"
+        aria-label="Game board"
+      >
         {CELL_IDS.map((id, index) => (
           <button
             key={id}
+            ref={(el) => {
+              cellRefs.current[index] = el;
+            }}
             data-testid="cell"
             data-winning={isWinningCell(index) ? "true" : "false"}
             style={{
@@ -400,18 +500,26 @@ function App(): ReactElement {
               ...(isWinningCell(index) ? styles.winningCell : {}),
             }}
             type="button"
+            tabIndex={0}
+            aria-label={getCellLabel(index, board[index])}
             onClick={() => handleCellClick(index)}
+            onKeyDown={(e) => handleCellKeyDown(index, e)}
           >
             {board[index]}
           </button>
         ))}
-      </div>
-      <div style={styles.status} data-testid="status">
+      </fieldset>
+      <div
+        style={styles.status}
+        data-testid="status"
+        aria-live="polite"
+        aria-atomic="true"
+      >
         {getStatusMessage()}
       </div>
-      <div style={styles.score} data-testid="score">
+      <output style={styles.score} data-testid="score" aria-label="Score">
         X: {xScore} | O: {oScore} | Draws: {drawScore}
-      </div>
+      </output>
       <div style={styles.controls} data-testid="controls">
         <button type="button" style={styles.button} onClick={handlePlayAgain}>
           Play Again
