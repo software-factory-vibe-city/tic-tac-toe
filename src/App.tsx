@@ -150,6 +150,43 @@ function getCellLabel(index: number, value: CellValue): string {
   return `Row ${row}, Column ${col}, ${cellValue}`;
 }
 
+// localStorage keys
+const STORAGE_KEYS = {
+  gameMode: "tic-tac-toe-game-mode",
+  aiDifficulty: "tic-tac-toe-ai-difficulty",
+  playerChoice: "tic-tac-toe-player-choice",
+  xScore: "tic-tac-toe-x-score",
+  oScore: "tic-tac-toe-o-score",
+  drawScore: "tic-tac-toe-draw-score",
+} as const;
+
+// Load value from localStorage with type coercion
+function loadFromStorage<T>(key: string, defaultValue: T): T {
+  try {
+    const stored = localStorage.getItem(key);
+    if (stored === null) {
+      return defaultValue;
+    }
+    // Handle boolean, number, and string
+    if (stored === "true") return true as T;
+    if (stored === "false") return false as T;
+    const parsed = Number(stored);
+    if (!Number.isNaN(parsed)) return parsed as T;
+    return stored as T;
+  } catch {
+    return defaultValue;
+  }
+}
+
+// Save value to localStorage
+function saveToStorage(key: string, value: string | number | boolean): void {
+  try {
+    localStorage.setItem(key, String(value));
+  } catch {
+    // Silently fail if localStorage is unavailable
+  }
+}
+
 function App(): ReactElement {
   // Game state
   const [board, setBoard] = useState<CellValue[]>(Array(9).fill(null));
@@ -158,21 +195,61 @@ function App(): ReactElement {
   const [winningLine, setWinningLine] = useState<WinningLine>(null);
   const [gameStatus, setGameStatus] = useState<GameStatus>("ongoing");
 
-  // Score state
-  const [xScore, setXScore] = useState<number>(0);
-  const [oScore, setOScore] = useState<number>(0);
-  const [drawScore, setDrawScore] = useState<number>(0);
+  // Score state - load from localStorage
+  const [xScore, setXScore] = useState<number>(() =>
+    loadFromStorage(STORAGE_KEYS.xScore, 0),
+  );
+  const [oScore, setOScore] = useState<number>(() =>
+    loadFromStorage(STORAGE_KEYS.oScore, 0),
+  );
+  const [drawScore, setDrawScore] = useState<number>(() =>
+    loadFromStorage(STORAGE_KEYS.drawScore, 0),
+  );
 
   // Track who starts each game (for alternating starting player in Play Again)
   const [startingPlayer, setStartingPlayer] = useState<Player>("X");
 
-  // Game mode state
-  const [gameMode, setGameMode] = useState<GameMode>("local");
-  const [aiDifficulty, setAIDifficulty] = useState<AIDifficulty>("easy");
-  const [playerChoice, setPlayerChoice] = useState<Player>("X");
+  // Game mode state - load from localStorage
+  const [gameMode, setGameMode] = useState<GameMode>(
+    () => loadFromStorage(STORAGE_KEYS.gameMode, "local") as GameMode,
+  );
+  const [aiDifficulty, setAIDifficulty] = useState<AIDifficulty>(
+    () => loadFromStorage(STORAGE_KEYS.aiDifficulty, "easy") as AIDifficulty,
+  );
+  const [playerChoice, setPlayerChoice] = useState<Player>(
+    () => loadFromStorage(STORAGE_KEYS.playerChoice, "X") as Player,
+  );
 
   // Refs for cell elements
   const cellRefs = useRef<(HTMLButtonElement | null)[]>([]);
+
+  // Save game mode to localStorage when it changes
+  useEffect(() => {
+    saveToStorage(STORAGE_KEYS.gameMode, gameMode);
+  }, [gameMode]);
+
+  // Save AI difficulty to localStorage when it changes
+  useEffect(() => {
+    saveToStorage(STORAGE_KEYS.aiDifficulty, aiDifficulty);
+  }, [aiDifficulty]);
+
+  // Save player choice to localStorage when it changes
+  useEffect(() => {
+    saveToStorage(STORAGE_KEYS.playerChoice, playerChoice);
+  }, [playerChoice]);
+
+  // Save scores to localStorage when they change
+  useEffect(() => {
+    saveToStorage(STORAGE_KEYS.xScore, xScore);
+  }, [xScore]);
+
+  useEffect(() => {
+    saveToStorage(STORAGE_KEYS.oScore, oScore);
+  }, [oScore]);
+
+  useEffect(() => {
+    saveToStorage(STORAGE_KEYS.drawScore, drawScore);
+  }, [drawScore]);
 
   // Determine AI player based on player choice
   const aiPlayer: Player = playerChoice === "X" ? "O" : "X";
